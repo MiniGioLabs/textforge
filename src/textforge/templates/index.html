@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>textforge — text transformation toolkit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: '#6366f1',
+                        'brand-dark': '#4f46e5',
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <style>
+        body { -webkit-tap-highlight-color: transparent; }
+        textarea:focus, button:focus { outline: none; }
+        .transform-btn.active {
+            background-color: #6366f1;
+            color: white;
+            border-color: #6366f1;
+        }
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
+
+<div class="max-w-lg mx-auto px-4 py-6">
+
+    <!-- Header -->
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-white tracking-tight">
+            ⚒️ textforge
+        </h1>
+        <p class="text-gray-500 text-sm mt-1">Paste text, pick a transform, done.</p>
+    </div>
+
+    <!-- Input Area -->
+    <form id="transform-form"
+          hx-post="/transform"
+          hx-trigger="input changed delay:300ms from:#input-text, change from:#action-select"
+          hx-target="#result-area"
+          hx-swap="innerHTML"
+          class="space-y-4">
+
+        <!-- Text Input -->
+        <div>
+            <textarea
+                id="input-text"
+                name="text"
+                rows="6"
+                placeholder="Paste your text here..."
+                class="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-sm text-gray-200 placeholder-gray-600 resize-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors"
+            >{{ input_text }}</textarea>
+        </div>
+
+        <!-- Transform Grid -->
+        <div>
+            <label class="text-xs text-gray-500 uppercase tracking-wider mb-2 block">Transform</label>
+            <div class="grid grid-cols-2 gap-1.5">
+                {% for key, (label, _, _) in transforms.items() %}
+                <button
+                    type="button"
+                    data-action="{{ key }}"
+                    onclick="selectTransform('{{ key }}', this)"
+                    class="transform-btn text-left px-3 py-2 rounded-lg text-sm font-medium border border-gray-800 bg-gray-900 text-gray-300 hover:border-gray-600 hover:text-white transition-all truncate {% if active_action == key %}active{% endif %}"
+                >{{ label }}</button>
+                {% endfor %}
+            </div>
+            <input type="hidden" name="action" id="action-select" value="{{ active_action or '' }}">
+        </div>
+    </form>
+
+    <!-- Result Area -->
+    <div id="result-area" class="mt-5">
+        {% if result %}
+        <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-2 border-b border-gray-800">
+                <span class="text-xs text-gray-500 font-medium uppercase tracking-wider">Result</span>
+                <button
+                    onclick="copyResult()"
+                    class="text-xs text-brand hover:text-brand-dark font-medium transition-colors flex items-center gap-1"
+                >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                    </svg>
+                    Copy
+                </button>
+            </div>
+            <pre class="px-4 py-3 text-sm text-gray-200 font-mono whitespace-pre-wrap break-all overflow-x-auto max-h-64 overflow-y-auto" id="result-text">{{ result }}</pre>
+        </div>
+        {% elif input_text and active_action %}
+        <div class="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-sm text-gray-500 text-center">
+            Transforming...
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Footer -->
+    <div class="mt-8 pt-4 border-t border-gray-800 text-center">
+        <p class="text-xs text-gray-600">
+            textforge · no accounts, no tracking, no storage
+        </p>
+    </div>
+
+</div>
+
+<script>
+    function selectTransform(action, btn) {
+        document.getElementById('action-select').value = action;
+        document.querySelectorAll('.transform-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        htmx.trigger('#transform-form', 'change');
+    }
+
+    function copyResult() {
+        const text = document.getElementById('result-text').textContent;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = event.target.closest('button');
+            const original = btn.innerHTML;
+            btn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> Copied!';
+            setTimeout(() => { btn.innerHTML = original; }, 1500);
+        }).catch(() => {
+            const pre = document.getElementById('result-text');
+            const range = document.createRange();
+            range.selectNode(pre);
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+            document.execCommand('copy');
+        });
+    }
+</script>
+
+</body>
+</html>
